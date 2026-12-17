@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>무음 카메라</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: #121212;
+      color: #ffffff;
+      font-family: sans-serif;
+    }
+    video {
+      width: 100%;
+      max-width: 500px;
+      border-radius: 12px;
+      background-color: #000;
+    }
+    .controls {
+      margin-top: 20px;
+      display: flex;
+      gap: 12px;
+    }
+    button {
+      padding: 12px 24px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #snap {
+      background-color: #ffffff;
+      color: #000000;
+    }
+    #switch {
+      background-color: #333333;
+      color: #ffffff;
+    }
+    canvas {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <div class="controls">
+    <button id="switch">카메라 전환</button>
+    <button id="snap">무음 촬영</button>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const snapBtn = document.getElementById('snap');
+    const switchBtn = document.getElementById('switch');
+
+    let currentFacingMode = 'environment'; // 기본 후면 카메라 ('user'는 전면)
+    let currentStream = null;
+
+    async function startCamera(facingMode) {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facingMode },
+          audio: false
+        });
+        currentStream = stream;
+        video.srcObject = stream;
+      } catch (err) {
+        alert('카메라 권한이 필요하거나 HTTPS 환경에서만 작동합니다.\n오류: ' + err.message);
+      }
+    }
+
+    // 무음 촬영 및 자동 다운로드
+    snapBtn.addEventListener('click', () => {
+      if (!currentStream) return;
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // 이미지 다운로드 트리거
+      const link = document.createElement('a');
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      link.download = `photo_${timestamp}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    // 전/후면 카메라 전환
+    switchBtn.addEventListener('click', () => {
+      currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+      startCamera(currentFacingMode);
+    });
+
+    // 초기 실행
+    startCamera(currentFacingMode);
+  </script>
+</body>
+</html>
